@@ -4,10 +4,16 @@ version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
 authors = [
-    { name = "Peter Beardsmore", email = "peterbeardsmore@hotmail.co.uk" }
+    { name = "Peter" }
 ]
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "fastapi[standard]>=0.165.0",
+    "powerup-poker-rust-engine",
+    "pydantic>=2.14.4",
+    "sqlmodel>=0.0.50",
+    "uvicorn[standard]>=0.55.0",
+]
 
 [project.scripts]
 powerup-poker-2 = "powerup_poker_2:main"
@@ -15,3 +21,18 @@ powerup-poker-2 = "powerup_poker_2:main"
 [build-system]
 requires = ["uv_build>=0.12.15,<0.13.0"]
 build-backend = "uv_build"
+
+[tool.uv.sources]
+powerup-poker-rust-engine = { git = "https://github.com/pitta-bread/powerup-poker-rust-engine" }
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+extend-select = ["E501", "I"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
