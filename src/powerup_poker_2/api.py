@@ -9,6 +9,7 @@ from powerup_poker_rust_engine import PyGameState
 from pydantic import UUID4, Json
 from sqlmodel import Session, SQLModel, create_engine
 
+from powerup_poker_2.log_decisions import log_decision, log_outcome
 from powerup_poker_2.models import (
     CreateNewGameRequest,
     Game,
@@ -117,7 +118,10 @@ def get_player_view(game_id: UUID4, player_id: int, session: SessionDep):
 )
 def new_hand(game_id: UUID4, session: SessionDep):
     game, state = _load_game(session, game_id)
+    pre_hand_view = PlayerViewResponse.model_validate_json(state.player_view(0))
     state.start_hand()
+    game.hand_start_p0_chips = pre_hand_view.players[0]["chips"]
+    game.hand_start_p1_chips = pre_hand_view.players[1]["chips"]
     return _save_then_player_view(session, game, state, state.active_player)
 
 
@@ -137,20 +141,24 @@ def register_player_action(
 ):
     # 1 - create or retrieve state
     game, state = _load_game(session, game_id)
+    preaction_state_snapshot_json = state.to_json()
     # 2 - modify as needed
     turn_outcome = state.step_turn(
         player_id=player_id,
-        action=action.action,
+        action=action.action.value,
         bet_size=action.bet_size,
         use_power_up=action.use_power_up,
         card_chosen_idx=action.card_chosen_idx,
     )
+    preaction_state_snapshot = state.from_json(preaction_state_snapshot_json)
+    log_decision(session, game, preaction_state_snapshot, player_id, action)
     if turn_outcome == "NextPlayer":
         result_text = (
             f"Player {player_id} done for now. "
             f"Over to active player: {state.active_player}."
         )
     elif turn_outcome == "NextHand":
+        log_outcome(session, game, state)
         result_text = (
             f"Player {player_id} folded! Hand over. Start next hand when ready."
         )
@@ -183,6 +191,7 @@ def showdown(game_id: UUID4, session: SessionDep):
         raise HTTPException(409, "Hand not currently in showdown phase.")
     outcome_string = state.resolve_showdown()
     parsed_outcome: dict | str = json.loads(outcome_string)
+    log_outcome(session, game, state)
     player_0_view = _save_then_player_view(session, game, state)
     player_1_view = PlayerViewResponse.model_validate_json(state.player_view(1))
     return ShowdownResponse(
@@ -196,7 +205,7 @@ def showdown(game_id: UUID4, session: SessionDep):
 app = FastAPI(
     lifespan=lifespan,
     title="PowerUp Poker API",
-    version="1.0.0",
+    version="1.1.0",
     summary="PowerUp Poker is a game of skill and luck.",
     description=(
         "Simplified Power-up Texas Hold'Em Poker. 2 players max. All cards.\n\n"

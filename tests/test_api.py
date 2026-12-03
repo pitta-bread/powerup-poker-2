@@ -429,7 +429,7 @@ def test_all_five_power_ups_exercised(client: TestClient) -> None:
             "/games/player-action?game_id={game_id}&player_id=0",
             {"action": "shove"},
             422,
-            "literal_error",
+            "enum",
         ),
         (
             "POST",
